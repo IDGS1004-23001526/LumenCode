@@ -523,32 +523,48 @@ export function playTabsFlip(state: Flip.FlipState | null, targets: HTMLElement[
   });
 }
 
+const activeEditorGhosts = new WeakMap<HTMLElement, HTMLElement>();
+
 export function animateEditorContentIn(el: HTMLElement): void {
-  if (!shouldAnimate()) return;
   gsap.killTweensOf(el);
-  el.classList.remove("pretty-sync-closing");
-  el.classList.add("pretty-sync-opening");
+  el.classList.remove("pretty-sync-closing", "pretty-sync-opening");
+  if (!shouldAnimate()) {
+    gsap.set(el, { clearProps: "transform,opacity" });
+    return;
+  }
+  // En modo transparente (Acrylic/Vibrancy) escalar una capa grande obliga a Chromium a
+  // rasterizarla sin subpixel AA sobre el fondo translúcido, lo que se percibe como un velo.
+  const isTransparent = document.documentElement.hasAttribute("data-transparent");
   gsap.fromTo(
     el,
-    { opacity: 0, scale: 0.97 },
+    isTransparent ? { opacity: 0, y: 4 } : { opacity: 0, scale: 0.982, y: 4 },
     {
       opacity: 1,
-      scale: 1,
-      duration: 0.5,
+      ...(isTransparent ? {} : { scale: 1 }),
+      y: 0,
+      force3D: false,
+      duration: 0.34,
       ease: PRETTY_MODAL_EASE,
       clearProps: "transform,opacity",
-      onComplete: () => {
-        el.classList.remove("pretty-sync-opening");
-      },
     },
   );
 }
 
 export function animateEditorContentOut(el: HTMLElement): void {
+  const prevGhost = activeEditorGhosts.get(el);
+  if (prevGhost) {
+    gsap.killTweensOf(prevGhost);
+    prevGhost.remove();
+    activeEditorGhosts.delete(el);
+  }
   if (!shouldAnimate()) return;
+  // Con ventana transparente el ghost no tiene fondo opaco: el texto saliente se superpone
+  // al entrante sobre el Acrylic y produce un destello lechoso. Solo se anima la entrada.
+  if (document.documentElement.hasAttribute("data-transparent")) return;
   const rect = el.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const wrapper = document.createElement("div");
+  wrapper.setAttribute("aria-hidden", "true");
   wrapper.style.position = "fixed";
   wrapper.style.left = `${rect.left}px`;
   wrapper.style.top = `${rect.top}px`;
@@ -561,12 +577,21 @@ export function animateEditorContentOut(el: HTMLElement): void {
   const isTransparent = document.documentElement.hasAttribute("data-transparent");
   wrapper.style.background = isTransparent ? "transparent" : "var(--bg)";
   wrapper.style.borderRadius = "6px";
-  wrapper.classList.add("pretty-sync-closing");
+  wrapper.style.willChange = "transform, opacity";
+  const startOpacity = Number.parseFloat(getComputedStyle(el).opacity);
+  if (Number.isFinite(startOpacity) && startOpacity < 1) {
+    wrapper.style.opacity = String(Math.max(0, startOpacity));
+  }
   const ghost = el.cloneNode(true) as HTMLElement;
+  ghost.classList.remove("pretty-sync-opening", "pretty-sync-closing");
   ghost.style.width = "100%";
   ghost.style.height = "100%";
+  ghost.style.opacity = "";
+  ghost.style.transform = "";
+  ghost.style.filter = "";
   wrapper.append(ghost);
   document.body.append(wrapper);
+  activeEditorGhosts.set(el, wrapper);
   for (const sel of [".cm-scroller", ".diff-body", ".image-stage"]) {
     const origScroller = el.querySelector(sel) as HTMLElement | null;
     const ghostScroller = ghost.querySelector(sel) as HTMLElement | null;
@@ -575,13 +600,18 @@ export function animateEditorContentOut(el: HTMLElement): void {
       ghostScroller.scrollLeft = origScroller.scrollLeft;
     }
   }
+  const cleanup = () => {
+    if (activeEditorGhosts.get(el) === wrapper) activeEditorGhosts.delete(el);
+    wrapper.remove();
+  };
   gsap.to(wrapper, {
     opacity: 0,
-    scale: 0.96,
+    scale: 0.975,
     y: 6,
-    duration: 0.28,
+    duration: 0.24,
     ease: PRETTY_MODAL_EASE,
-    onComplete: () => wrapper.remove(),
+    onComplete: cleanup,
+    onInterrupt: cleanup,
   });
 }
 
