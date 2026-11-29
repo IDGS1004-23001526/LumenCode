@@ -54,7 +54,7 @@ export function createUseCases({ store, fs, dialogs, editor, terminal, indexer }
       await loadChildren(p);
     }
     if (gen !== workspaceLoadGen) return;
-    void indexer.scanWorkspace(root, getOpenDirtyBuffers);
+    void indexer.scanWorkspace(root, getOpenEditableBuffers);
     void refreshGit();
   }
 
@@ -420,10 +420,10 @@ export function createUseCases({ store, fs, dialogs, editor, terminal, indexer }
     }
   }
 
-  function getOpenDirtyBuffers(): Map<string, string> {
+  function getOpenEditableBuffers(): Map<string, string> {
     const out = new Map<string, string>();
     for (const tab of st().tabs) {
-      if (tab.dirty) out.set(tab.path, editor.getText(tab.path));
+      if (editor.isEditable(tab.path)) out.set(tab.path, editor.getText(tab.path));
     }
     return out;
   }
@@ -431,7 +431,7 @@ export function createUseCases({ store, fs, dialogs, editor, terminal, indexer }
   function scheduleIndexRefresh() {
     const root = st().rootPath;
     if (!root) return;
-    indexer.scheduleRefresh(root, getOpenDirtyBuffers);
+    indexer.scheduleRefresh(root, getOpenEditableBuffers);
   }
 
   function scheduleGitRefresh() {
