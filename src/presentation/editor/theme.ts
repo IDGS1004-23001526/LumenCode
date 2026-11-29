@@ -5,7 +5,7 @@ import { tags as t } from "@lezer/highlight";
 export function createLumenTheme(dark: boolean) {
     return EditorView.theme(
         {
-            "&": { height: "100%", color: "var(--fg)", backgroundColor: "var(--bg)", fontSize: "var(--editor-font-size)" },
+            "&": { height: "100%", color: "var(--fg)", backgroundColor: "var(--editor-bg, var(--bg))", fontSize: "var(--editor-font-size)" },
             "&.cm-focused": { outline: "none" },
             ".cm-scroller": {
                 fontFamily: "var(--editor-font)",
@@ -23,7 +23,7 @@ export function createLumenTheme(dark: boolean) {
                 animation: "var(--cursor-animation, none) !important",
                 willChange: "transform, opacity",
             },
-            ".cm-gutters": { backgroundColor: "var(--bg)", color: "var(--fg-faint)", border: "none" },
+            ".cm-gutters": { backgroundColor: "transparent", color: "var(--fg-faint)", border: "none" },
             ".cm-lineNumbers .cm-gutterElement": { padding: "0 14px 0 4px", minWidth: "28px", textAlign: "left" },
             ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--fg-muted)" },
             ".cm-activeLine": { backgroundColor: "rgba(93, 156, 236, 0.06)" },

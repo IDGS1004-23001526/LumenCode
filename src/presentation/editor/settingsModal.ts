@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
 import type { AppState, CursorBlinking, ExtensionManifest, IconThemeManifest, ThemeManifest } from "../../domain/types";
+import { normalizeFontFamily } from "../../domain/font";
 import type { AppStore } from "../../application/reducer";
 import {
   BUILTIN_THEMES,
@@ -39,10 +40,16 @@ const SECTIONS: { id: SectionId; label: string; desc: string }[] = [
   { id: "credits", label: "Créditos", desc: "Autoría y agradecimientos" },
 ];
 
-const FONTS = [
-  { label: "Monaspace Krypton", value: "'Monaspace Krypton', 'JetBrains Mono Variable', monospace" },
-  { label: "JetBrains Mono", value: "'JetBrains Mono Variable', monospace" },
-  { label: "Consolas", value: "Consolas, monospace" },
+const FONT_SUGGESTIONS = [
+  "'Monaspace Krypton', 'JetBrains Mono Variable', monospace",
+  "'Monaspace Krypton NF', 'JetBrains Mono Variable', monospace",
+  "'Monaspace Krypton Var', 'JetBrains Mono Variable', monospace",
+  "'Monaspace Neon', 'JetBrains Mono Variable', monospace",
+  "'Monaspace Argon', 'JetBrains Mono Variable', monospace",
+  "'JetBrains Mono Variable', monospace",
+  "'Cascadia Code', 'JetBrains Mono Variable', monospace",
+  "'Fira Code', 'JetBrains Mono Variable', monospace",
+  "Consolas, monospace",
 ];
 
 const BLINK_MODES: { label: string; value: CursorBlinking }[] = [
@@ -273,10 +280,51 @@ export function mountSettingsModal(store: AppStore) {
     // TEXT EDITOR
     if (activeSection === "editor" || q) {
       if (matches("fuente font family tipografía")) {
-        const font = h("select", { class: "field" }, ...FONTS.map((f) => h("option", { value: f.value }, f.label))) as HTMLSelectElement;
-        font.value = s.settings.fontFamily;
-        font.addEventListener("change", () => store.dispatch({ type: "settings/update", patch: { fontFamily: font.value } }));
-        items.push(settingItem("Font Family", "Tipografía monoespaciada utilizada en el editor y la terminal.", font));
+        const listId = "lumen-font-suggestions";
+        const datalist = h(
+          "datalist",
+          { id: listId },
+          ...FONT_SUGGESTIONS.map((val) => h("option", { value: val })),
+        );
+        const font = h("input", {
+          class: "field font-family-input",
+          type: "text",
+          list: listId,
+          spellcheck: "false",
+          placeholder: "'Monaspace Krypton', 'JetBrains Mono Variable', monospace",
+          value: s.settings.fontFamily,
+        }) as HTMLInputElement;
+        const preview = h("div", { class: "font-preview" }, "Aa Bb 01 => !== { }");
+        preview.style.fontFamily = normalizeFontFamily(s.settings.fontFamily);
+
+        const commitFont = () => {
+          const normalized = normalizeFontFamily(font.value);
+          font.value = normalized;
+          preview.style.fontFamily = normalized;
+          if (normalized !== store.getState().settings.fontFamily) {
+            store.dispatch({ type: "settings/update", patch: { fontFamily: normalized } });
+          }
+        };
+
+        font.addEventListener("input", () => {
+          preview.style.fontFamily = normalizeFontFamily(font.value);
+        });
+        font.addEventListener("change", commitFont);
+        font.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commitFont();
+          }
+        });
+
+        const control = h("div", { class: "font-family-control" }, font, datalist, preview);
+        items.push(
+          settingItem(
+            "Font Family",
+            "Escribe el nombre exacto de la fuente instalada (separadas por coma como en VS Code). Ej: 'Monaspace Krypton NF', monospace.",
+            control,
+          ),
+        );
       }
 
       if (matches("tamaño size font")) {
@@ -341,7 +389,7 @@ export function mountSettingsModal(store: AppStore) {
     }
 
     // APPEARANCE
-    if (activeSection === "appearance" || (q && matches("tema theme apariencia paleta iconos icons animaciones animations"))) {
+    if (activeSection === "appearance" || (q && matches("tema theme apariencia paleta iconos icons animaciones animations transparencia transparency opacidad opacity blur cristal acrylic experimental"))) {
       const animToggle = h("input", {
         type: "checkbox",
         checked: s.settings.animations ?? true,
@@ -351,6 +399,77 @@ export function mountSettingsModal(store: AppStore) {
             patch: { animations: animToggle.checked },
           }),
       }) as HTMLInputElement;
+
+      const transparencyOn = Boolean(s.settings.windowTransparency);
+      const currentOpacity = Math.max(50, Math.min(100, Math.round(Number(s.settings.windowOpacity ?? 88) || 88)));
+      const blurOn = Boolean(s.settings.windowBlur);
+
+      const transparencyToggle = h("input", {
+        type: "checkbox",
+        checked: transparencyOn,
+        onchange: () => {
+          store.dispatch({
+            type: "settings/update",
+            patch: { windowTransparency: transparencyToggle.checked },
+          });
+          renderBody(store.getState());
+        },
+      }) as HTMLInputElement;
+
+      const opacityValueLabel = h("span", { class: "range-value" }, `${currentOpacity}%`);
+      const opacityRange = h("input", {
+        class: "range-field",
+        type: "range",
+        min: 50,
+        max: 100,
+        step: 1,
+        value: currentOpacity,
+        disabled: !transparencyOn,
+        oninput: () => {
+          const val = Math.max(50, Math.min(100, Number(opacityRange.value) || 88));
+          opacityValueLabel.textContent = `${val}%`;
+          const root = document.documentElement.style;
+          root.setProperty("--window-opacity", `${val}%`);
+          root.setProperty("--window-surface-opacity", `${Math.max(45, Math.min(100, val - 4))}%`);
+        },
+        onchange: () => {
+          const val = Math.max(50, Math.min(100, Number(opacityRange.value) || 88));
+          store.dispatch({
+            type: "settings/update",
+            patch: { windowOpacity: val },
+          });
+        },
+      }) as HTMLInputElement;
+      const opacityControl = h("div", { class: "range-control" }, opacityRange, opacityValueLabel);
+
+      const blurToggle = h("input", {
+        type: "checkbox",
+        checked: blurOn,
+        disabled: !transparencyOn,
+        onchange: () =>
+          store.dispatch({
+            type: "settings/update",
+            patch: { windowBlur: blurToggle.checked },
+          }),
+      }) as HTMLInputElement;
+
+      const settingItemExperimental = (title: string, desc: string, control: HTMLElement) =>
+        h(
+          "div",
+          { class: "setting-card" },
+          h(
+            "div",
+            { class: "setting-info" },
+            h(
+              "div",
+              { class: "setting-title setting-title-row" },
+              title,
+              h("span", { class: "exp-badge" }, "Experimental"),
+            ),
+            h("div", { class: "setting-desc" }, desc),
+          ),
+          h("div", { class: "setting-control" }, control),
+        );
 
       const themes = getAllThemes();
       const builtinIds = new Set(BUILTIN_THEMES.map((b) => b.id));
@@ -362,6 +481,21 @@ export function mountSettingsModal(store: AppStore) {
           "Animaciones de interfaz",
           "Activado por defecto, si presenta problemas de rendimiento, desactivalo",
           animToggle,
+        ),
+        settingItemExperimental(
+          "Transparencia de ventana",
+          "Vuelve translúcido el fondo del editor manteniendo el texto al 100% de nitidez. Desactivado por defecto.",
+          transparencyToggle,
+        ),
+        settingItemExperimental(
+          "Nivel de opacidad",
+          "Ajusta qué tan sólido (100%) o translúcido (50%) se muestra el fondo del editor.",
+          opacityControl,
+        ),
+        settingItemExperimental(
+          "Efecto cristal nativo (Blur / Acrylic)",
+          "Difumina el fondo detrás de la ventana usando el compositor del SO (Windows Acrylic / macOS Vibrancy).",
+          blurToggle,
         ),
         h("div", { class: "settings-group-title" }, "Paletas de color instaladas"),
         h("div", { class: "themes-grid" }, ...themes.map((t) => renderThemeCard(t, s.settings.theme, !builtinIds.has(t.id)))),

@@ -19,6 +19,10 @@
           if (t && t.animations === false) {
             document.documentElement.setAttribute("data-no-anim", "true");
           }
+          if (t && t.transparent) {
+            document.documentElement.setAttribute("data-transparent", "true");
+            root.setProperty("--window-opacity", (t.opacity || 88) + "%");
+          }
         } catch (e) {}
       })();
     </script>
@@ -43,6 +47,13 @@
         transform: scale(0.97);
         filter: blur(6px);
         pointer-events: none;
+      }
+      html[data-transparent="true"] {
+        background: transparent;
+      }
+      html[data-transparent="true"] body,
+      html[data-transparent="true"] #lumen-splash {
+        background: color-mix(in srgb, var(--bg, #F0F4F8) var(--window-opacity, 88%), transparent);
       }
       .splash-logo {
         width: 88px;

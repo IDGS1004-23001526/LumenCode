@@ -98,6 +98,9 @@ export interface Settings {
     tabSize: number;
     wordWrap: boolean;
     animations: boolean;
+    windowTransparency: boolean;
+    windowOpacity: number;
+    windowBlur: boolean;
 }
 
 export interface AppState {
@@ -128,4 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
     tabSize: 4,
     wordWrap: false,
     animations: true,
+    windowTransparency: false,
+    windowOpacity: 88,
+    windowBlur: false,
 };

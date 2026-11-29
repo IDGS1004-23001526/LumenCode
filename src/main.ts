@@ -2,10 +2,12 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 
+import { invoke } from "@tauri-apps/api/core";
 import { Image } from "@tauri-apps/api/image";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { DEFAULT_SETTINGS, type Settings } from "./domain/types";
+import { normalizeFontFamily } from "./domain/font";
 import { createStore } from "./application/store";
 import { initialState, reducer } from "./application/reducer";
 import type { DialogPort } from "./application/ports";
@@ -131,6 +133,7 @@ window.addEventListener("focus", () => {
 let appliedThemeVars: string[] = [];
 let appliedIconVars: string[] = [];
 let lastTaskbarThemeKey = "";
+let lastAppliedBlur = false;
 
 async function updateTaskbarIcon(surface: string, border: string, fg: string, accent: string) {
   const key = `${surface}|${border}|${fg}|${accent}`;
@@ -199,6 +202,27 @@ function applySettings(s: Settings) {
   root.setProperty("--fg-faint", activeTheme.colors["--fg-faint"] ?? activeTheme.colors["--fg-muted"] ?? "#9aa5b1");
   root.colorScheme = activeTheme.dark ? "dark" : "light";
 
+  // Transparencia experimental de ventana (deshabilitada por defecto en instalaciones limpias)
+  const transparencyOn = Boolean(s.windowTransparency);
+  const clampedOpacity = Math.max(50, Math.min(100, Math.round(Number(s.windowOpacity ?? 88) || 88)));
+  const surfaceOpacity = Math.max(45, Math.min(100, clampedOpacity - 4));
+  const blurOn = transparencyOn && Boolean(s.windowBlur);
+  if (transparencyOn) {
+    document.documentElement.setAttribute("data-transparent", "true");
+    root.setProperty("--window-opacity", `${clampedOpacity}%`);
+    root.setProperty("--window-surface-opacity", `${surfaceOpacity}%`);
+    root.setProperty("--editor-bg", "transparent");
+  } else {
+    document.documentElement.removeAttribute("data-transparent");
+    root.removeProperty("--window-opacity");
+    root.removeProperty("--window-surface-opacity");
+    root.removeProperty("--editor-bg");
+  }
+  if (lastAppliedBlur !== blurOn) {
+    lastAppliedBlur = blurOn;
+    void invoke("set_window_appearance", { blur: blurOn }).catch(() => {});
+  }
+
   const activeIconTheme = findIconTheme(s.iconTheme);
   for (const k of appliedIconVars) root.removeProperty(k);
   appliedIconVars = Object.keys(activeIconTheme.vars ?? {});
@@ -206,7 +230,7 @@ function applySettings(s: Settings) {
     root.setProperty(varName, value);
   }
 
-  root.setProperty("--editor-font", s.fontFamily);
+  root.setProperty("--editor-font", normalizeFontFamily(s.fontFamily));
   root.setProperty("--editor-font-size", `${s.fontSize}px`);
   root.setProperty("--ui-font-size", `${Math.max(10, Math.min(20, s.fontSize))}px`);
   root.setProperty(
@@ -231,6 +255,8 @@ function applySettings(s: Settings) {
       accent: activeTheme.colors["--accent"] ?? "#5D9CEC",
       dark: activeTheme.dark,
       animations: s.animations ?? true,
+      transparent: transparencyOn,
+      opacity: clampedOpacity,
     }));
   } catch {}
   void updateTaskbarIcon(

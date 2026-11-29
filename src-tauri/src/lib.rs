@@ -385,6 +385,38 @@ fn open_external_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn set_window_appearance(window: tauri::WebviewWindow, blur: bool) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::window::{Effect, EffectsBuilder};
+        if blur {
+            let acrylic = EffectsBuilder::new().effect(Effect::Acrylic).build();
+            if window.set_effects(Some(acrylic)).is_err() {
+                let fallback = EffectsBuilder::new().effect(Effect::Blur).build();
+                let _ = window.set_effects(Some(fallback));
+            }
+        } else {
+            let _ = window.set_effects(None);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::window::{Effect, EffectsBuilder};
+        if blur {
+            let vibrancy = EffectsBuilder::new().effect(Effect::HudWindow).build();
+            let _ = window.set_effects(Some(vibrancy));
+        } else {
+            let _ = window.set_effects(None);
+        }
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let _ = (&window, blur);
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -406,7 +438,7 @@ pub fn run() {
             .min_inner_size(520.0, 360.0)
             .center()
             .visible(false)
-            .background_color(tauri::window::Color(24, 26, 33, 255))
+            .transparent(true)
             .disable_drag_drop_handler()
             .devtools(false);
 
@@ -506,7 +538,8 @@ pub fn run() {
             git::git_log,
             git::git_commit_files,
             git::git_add_gitignore,
-            open_external_url
+            open_external_url,
+            set_window_appearance
         ])
         .build(tauri::generate_context!())
         .expect("error al construir la aplicación Lumen")
