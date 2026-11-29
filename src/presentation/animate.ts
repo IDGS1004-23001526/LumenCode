@@ -558,7 +558,8 @@ export function animateEditorContentOut(el: HTMLElement): void {
   wrapper.style.overflow = "hidden";
   wrapper.style.pointerEvents = "none";
   wrapper.style.zIndex = "25";
-  wrapper.style.background = "var(--bg)";
+  const isTransparent = document.documentElement.hasAttribute("data-transparent");
+  wrapper.style.background = isTransparent ? "transparent" : "var(--bg)";
   wrapper.style.borderRadius = "6px";
   wrapper.classList.add("pretty-sync-closing");
   const ghost = el.cloneNode(true) as HTMLElement;

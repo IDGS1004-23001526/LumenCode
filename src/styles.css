@@ -23,6 +23,8 @@
   --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--bg));
   --hover: color-mix(in srgb, var(--fg) 8%, transparent);
   --hover-strong: color-mix(in srgb, var(--accent) 14%, transparent);
+  --indent-guide: color-mix(in srgb, var(--fg) 11%, transparent);
+  --indent-guide-active: color-mix(in srgb, var(--accent) 52%, var(--fg-faint));
   /* Sintaxis */
   --syn-keyword: #82A0D8;
   --syn-function: #5D9CEC;
@@ -46,6 +48,48 @@ html, body {
   background: var(--bg); color: var(--fg);
   font: var(--ui-font-size) var(--ui-font);
   user-select: none;
+}
+html[data-transparent="true"] { background: transparent; }
+html[data-transparent="true"] body {
+  background: color-mix(in srgb, var(--bg) var(--window-opacity, 88%), transparent);
+}
+html[data-transparent="true"] .titlebar,
+html[data-transparent="true"] .sidebar,
+html[data-transparent="true"] .panel,
+html[data-transparent="true"] .statusbar {
+  background: color-mix(in srgb, var(--surface) var(--window-surface-opacity, 84%), transparent);
+}
+html[data-transparent="true"] .editor-host.multi-group .editor-group {
+  background: color-mix(in srgb, var(--bg) 32%, transparent);
+}
+html[data-transparent="true"] .editor-host.multi-group .editor-group > .group-tabbar {
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+}
+.setting-title-row { display: inline-flex; align-items: center; gap: 6px; }
+.exp-badge {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.range-control { display: inline-flex; align-items: center; gap: 10px; }
+.range-field { width: 130px; accent-color: var(--accent); cursor: pointer; }
+.range-field:disabled { opacity: 0.4; cursor: default; }
+.range-value { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; color: var(--fg); }
+.font-family-control { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; width: min(320px, 100%); }
+.font-family-input { width: 100%; font-size: 12px; font-family: var(--editor-font); }
+.font-preview {
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 body { display: flex; flex-direction: column; height: 100vh; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -313,6 +357,28 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 :root[data-no-anim="true"] .editor-group,
 :root[data-no-anim="true"] .split-divider::after { transition: none; }
 .editor-host .cm-editor { flex: 1; min-height: 0; height: 100%; }
+.editor-host .cm-line { padding-left: 6px; }
+.editor-host .cm-indent-guided { background-repeat: no-repeat; }
+.cm-foldGutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+}
+.cm-fold-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  color: var(--fg-faint);
+  cursor: pointer;
+  transition: transform 120ms ease, color 120ms ease, background 120ms ease;
+}
+.cm-fold-icon.is-open { transform: rotate(90deg); }
+.cm-fold-icon:hover { color: var(--fg); background: var(--hover); }
+.cm-fold-icon svg { display: block; }
 .cm-ctrl-down .cm-content { cursor: pointer; }
 .cm-def-link,
 .cm-def-link span {
@@ -714,9 +780,9 @@ kbd { font: 11px var(--editor-font); color: var(--fg-muted); }
 }
 
 /* Error Lens (diagnósticos inline, resaltado de línea, subrayado y gutter) */
-.cm-el-line-error { background: color-mix(in srgb, #e5534b 13%, transparent) !important; }
-.cm-el-line-warning { background: color-mix(in srgb, #d29922 12%, transparent) !important; }
-.cm-el-line-info { background: color-mix(in srgb, var(--accent) 10%, transparent) !important; }
+.cm-el-line-error { background-color: color-mix(in srgb, #e5534b 13%, transparent) !important; }
+.cm-el-line-warning { background-color: color-mix(in srgb, #d29922 12%, transparent) !important; }
+.cm-el-line-info { background-color: color-mix(in srgb, var(--accent) 10%, transparent) !important; }
 
 .cm-el-mark-error { text-decoration: underline wavy #e5534b; text-underline-offset: 3px; }
 .cm-el-mark-warning { text-decoration: underline wavy #d29922; text-underline-offset: 3px; }

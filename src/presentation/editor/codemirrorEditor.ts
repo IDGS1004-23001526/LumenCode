@@ -13,6 +13,7 @@ import { createHtmlEmmetCompletionSource, expandHtmlEmmetAtCursor } from "./html
 import { createLspCompletionSource, createLspDefinitionExtension, createLspHoverExtension } from "./lspExtension";
 import { createSmartCompletionSource } from "./smartCompletion";
 import { createPasteIndentExtension } from "./pasteIndent";
+import { indentGuidesExtension } from "./indentGuides";
 import { errorLensExtension, lspDiagnosticsToLumen, setDiagnosticsEffect, type LumenDiagnostic } from "./errorLens";
 import { animateEditorContentIn, animateEditorContentOut } from "../animate";
 import { h } from "../dom";
@@ -349,7 +350,15 @@ export function createCodeMirrorEditor(cb: EditorCallbacks): EditorPort {
                 }),
                 createGitConflictExtension(() => path, cb.onOpenDiff),
                 highlightActiveLineGutter(),
-                foldGutter({ openText: "⌄", closedText: "›" }),
+                foldGutter({
+                    markerDOM(open) {
+                        const span = document.createElement("span");
+                        span.className = `cm-fold-icon${open ? " is-open" : ""}`;
+                        span.title = open ? "Plegar bloque" : "Desplegar bloque";
+                        span.innerHTML = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>`;
+                        return span;
+                    },
+                }),
                 history(),
                 drawSelection(),
                 smoothCaret,
@@ -359,6 +368,7 @@ export function createCodeMirrorEditor(cb: EditorCallbacks): EditorPort {
                 EditorState.allowMultipleSelections.of(true),
                 tabSizeConf.of(EditorState.tabSize.of(detected.tabSize)),
                 indentUnitConf.of(indentUnit.of(detected.unit)),
+                indentGuidesExtension(),
                 wordWrapConf.of(currentWordWrap ? EditorView.lineWrapping : []),
                 indentOnInput(),
                 createPasteIndentExtension(() => path),
