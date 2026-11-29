@@ -248,6 +248,21 @@ function isBenignTsCatchTypeAnnotation(doc: Text, ref: SyntaxNodeRef, ext: strin
   return ref.from >= parent.from && ref.to <= parent.from + m[0].length;
 }
 
+function isBenignTsArrowTypePredicate(doc: Text, ref: SyntaxNodeRef, ext: string): boolean {
+  if (ext !== "ts" && ext !== "tsx" && ext !== "mts" && ext !== "cts") return false;
+  const line = doc.lineAt(ref.from);
+  const relPos = ref.from - line.from;
+  const predRe =
+    /\)\s*:\s*(?:asserts\s+(?:this|[A-Za-z_$][\w$]*)(?:\s+is\s+[^=>\n]+)?|(?:this|[A-Za-z_$][\w$]*)\s+is\s+[^=>\n]+)\s*=>/g;
+  let m: RegExpExecArray | null;
+  while ((m = predRe.exec(line.text)) !== null) {
+    if (relPos >= m.index && relPos <= m.index + m[0].length) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function describeSyntaxError(doc: Text, ref: SyntaxNodeRef, snippet: string): string {
   const parentName = ref.node.parent?.name ?? "";
   if (parentName === "JSXElement" || parentName === "JSXOpenTag" || parentName === "JSXCloseTag") {
@@ -403,6 +418,7 @@ function collectTreeDiagnostics(doc: Text, tree: Tree, ext: string): LumenDiagno
       if (!node.type.isError) return;
       if (isBenignJsxCommentError(doc, node)) return;
       if (isBenignTsCatchTypeAnnotation(doc, node, ext)) return;
+      if (isBenignTsArrowTypePredicate(doc, node, ext)) return;
 
       // Si ya reportamos etiquetas JSX sin cerrar en su linea real, evita el error en cascada al final del archivo
       if (jsxErrors.length > 0 && node.from === node.to && node.from >= doc.length - 1) return;

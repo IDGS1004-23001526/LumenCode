@@ -271,7 +271,17 @@ function applySettings(s: Settings) {
 }
 
 store.subscribe((s, p) => {
-  if (s.rootPath !== p.rootPath) void lspClient.stopAll();
+  if (s.rootPath !== p.rootPath) {
+    const nextRoot = s.rootPath;
+    void lspClient.stopAll().then(() => {
+      if (store.getState().rootPath !== nextRoot) return;
+      for (const tab of store.getState().tabs) {
+        if (editor.isEditable(tab.path)) {
+          void lspClient.openDocument(tab.path, editor.getText(tab.path), nextRoot);
+        }
+      }
+    });
+  }
   if (s.settings !== p.settings) applySettings(s.settings);
   if (s.sidebarVisible !== p.sidebarVisible) {
     const appEl = $("app");

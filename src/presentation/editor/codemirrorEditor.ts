@@ -826,6 +826,13 @@ export function createCodeMirrorEditor(cb: EditorCallbacks): EditorPort {
             for (const key of [...scrollPositions.keys()]) {
                 if (key.endsWith(`::${path}`)) scrollPositions.delete(key);
             }
+            const root = cb.getRootPath();
+            const normRoot = root ? root.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase() : null;
+            const normPath = path.replace(/\\/g, "/").toLowerCase();
+            const insideWorkspace = Boolean(normRoot && (normPath === normRoot || normPath.startsWith(`${normRoot}/`)));
+            if (!insideWorkspace) {
+                cb.onDiagnostics?.(path, []);
+            }
             lspClient.closeDocument(path);
         },
         isEditable(path) {
